@@ -15,6 +15,7 @@ type Folder = { id: number; accountId: number; name: string; unreadCount: number
 type Summary = { id: number; accountId: number; accountName: string; subject: string; fromAddress: string; preview: string; receivedAt: string; read: boolean; starred: boolean; pinned: boolean; hasAttachments: boolean };
 type Attachment = { id: number; filename: string; contentType: string; sizeBytes: number; scanStatus: string; scanDetail: string };
 type Detail = { id: number; accountId: number; accountName: string; subject: string; fromAddress: string; recipients: string; textBody: string; internetMessageId: string | null; referencesHeader: string | null; receivedAt: string; read: boolean; starred: boolean; pinned: boolean; attachments: Attachment[] };
+type ThreadEntry = { messageId: number | null; outboundId: string | null; fromAddress: string; recipients: string; body: string; date: string; own: boolean; read: boolean };
 type Page<T> = { content: T[]; page: number; size: number; totalElements: number; totalPages: number };
 type Outbound = { id: string; status: string; failureReason?: string };
 type Canned = { id: number; title: string; bodyHtml: string };
@@ -54,6 +55,7 @@ let messageToastTimer = 0;
 let messageToastHideTimer = 0;
 let messageToastFrame = 0;
 let attachmentPreviewRequest = 0;
+let conversationRequest = 0;
 let mailboxViewRevision = 0;
 let lastTrashedIds: number[] = [];
 let lastTrashedDraftIds: string[] = [];
@@ -1089,6 +1091,48 @@ function renderDetail(): void {
   setStarButtonState($<HTMLButtonElement>('[data-toggle-star]'), detail.starred);
   refreshDetailFrame();
   renderAttachments(detail.attachments);
+  void loadConversation(detail.id);
+}
+
+async function loadConversation(id: number): Promise<void> {
+  const request = ++conversationRequest;
+  const section = $<HTMLElement>('[data-conversation]');
+  if (section.dataset.messageId !== String(id)) {
+    section.classList.add('hidden');
+    $('[data-conversation-list]').replaceChildren();
+    section.dataset.messageId = String(id);
+  }
+  try {
+    const entries = await api<ThreadEntry[]>(`/api/mail/messages/${id}/thread`);
+    if (request !== conversationRequest || state.detail?.id !== id) return;
+    renderConversation(entries);
+  } catch { if (request === conversationRequest) section.classList.add('hidden'); }
+}
+
+function renderConversation(entries: ThreadEntry[]): void {
+  const section = $<HTMLElement>('[data-conversation]'), list = $<HTMLElement>('[data-conversation-list]');
+  section.classList.toggle('hidden', entries.length === 0); list.replaceChildren();
+  $('[data-conversation-heading]').textContent = translate(`Conversation (${entries.length})`);
+  for (const entry of entries) {
+    const item = node('article', `conversation-item${entry.own ? ' own' : ''}${entry.read ? '' : ' unread'}`);
+    const head = node('header', 'conversation-meta');
+    const sender = node('strong', '', entry.own ? translate('You') : senderParts(entry.fromAddress).name);
+    sender.title = entry.fromAddress;
+    const time = node('time', '', new Intl.DateTimeFormat(currentLanguage(), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(entry.date)));
+    head.append(sender, time);
+    if (entry.messageId !== null) {
+      const open = node('button', 'conversation-open', translate('Open'));
+      open.type = 'button';
+      const messageId = entry.messageId;
+      open.addEventListener('click', () => void openMessage(messageId));
+      head.append(open);
+    }
+    const body = node('p', 'conversation-body', entry.body);
+    body.setAttribute('data-no-translate', '');
+    sender.setAttribute('data-no-translate', '');
+    item.append(head, body);
+    list.append(item);
+  }
 }
 
 function senderParts(value: string): { name: string; address: string } {

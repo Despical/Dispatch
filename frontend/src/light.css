@@ -46,6 +46,14 @@ html[data-theme="light"] .detail-action-menu { background: #fff; box-shadow: 0 1
 html[data-theme="light"] .detail-action-menu button { color: #42384f; }
 html[data-theme="light"] .detail-action-menu button:hover, html[data-theme="light"] .detail-action-menu button:focus-visible { color: #2b2138; }
 html[data-theme="light"] .message-frame { background: #fbfafd; }
+html[data-theme="light"] .conversation h3 { color: #352b40; }
+html[data-theme="light"] .conversation-item { background: #fff; border-color: #ded6e8; }
+html[data-theme="light"] .conversation-item.own { background: #f5f0fc; border-color: #d3c2f0; }
+html[data-theme="light"] .conversation-item.unread { border-color: #8b5cf6; }
+html[data-theme="light"] .conversation-meta time { color: #645a70; }
+html[data-theme="light"] .conversation-body { color: #32283e; }
+html[data-theme="light"] .conversation-open { color: #4d425a; }
+html[data-theme="light"] .conversation-open:hover { background: #f1eafa; color: #382a4a; }
 html[data-theme="light"] .attachments h3 { color: #40354e; }
 html[data-theme="light"] .attachment-file-icon { color: #7352b5; }
 html[data-theme="light"] .attachment-copy strong { color: #2d243a; }

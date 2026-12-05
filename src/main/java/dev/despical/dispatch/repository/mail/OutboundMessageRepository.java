@@ -26,6 +26,7 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
@@ -92,4 +93,14 @@ public interface OutboundMessageRepository extends JpaRepository<OutboundMessage
     List<OutboundMessage> findTop20ByStatusInOrderByCreatedAtAsc(Collection<OutboundMessage.Status> statuses);
 
     long countByStatusIn(Collection<OutboundMessage.Status> statuses);
+
+    @Query("""
+        select message from OutboundMessage message
+        join fetch message.account
+        where message.account.id = :accountId and message.status = :status
+        order by message.createdAt desc
+        limit 500
+        """)
+    List<OutboundMessage> findThreadCandidates(@Param("accountId") Long accountId,
+                                               @Param("status") OutboundMessage.Status status);
 }

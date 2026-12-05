@@ -109,6 +109,18 @@ public final class MailDtos {
     ) {
     }
 
+    public record ThreadEntry(
+        Long messageId,
+        UUID outboundId,
+        String fromAddress,
+        String recipients,
+        String body,
+        Instant date,
+        boolean own,
+        boolean read
+    ) {
+    }
+
     public record PageResponse<T>(
         List<T> content, int page, int size, long totalElements, int totalPages) {
     }

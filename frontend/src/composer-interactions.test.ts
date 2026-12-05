@@ -52,6 +52,7 @@ async function defaultResponse(path: string): Promise<unknown> {
   if (path.startsWith('/api/mail/folders?')) return [];
   if (path.startsWith('/api/mail/messages?')) return { content: structuredClone(messages), totalPages: 1, page: 0, totalElements: messages.length };
   if (/^\/api\/mail\/messages\/\d+$/.test(path)) return structuredClone(messages.find(message => path.endsWith(String(message.id))));
+  if (/^\/api\/mail\/messages\/\d+\/thread$/.test(path)) return [];
   if (path === '/api/mail/canned-responses') return [];
   if (path.includes('/sync')) return undefined;
   if (path.startsWith('/api/mail/outbound/drafts')) return { id: 'draft-1', status: 'DRAFT' };
@@ -494,6 +495,26 @@ describe('mail interactions with the real mail template', () => {
     expect(document.querySelector('[aria-label="Preview example.txt"]')).toBeNull();
     expect(document.querySelector('[aria-label="Retry scan example.txt"]')).toBeNull();
     expect(element('[data-attachment-list]').textContent).toContain('scanner offline');
+  });
+
+  it('lists earlier and later replies under the open message and opens one', async () => {
+    mockedApi.mockImplementation(async (path: string) => {
+      if (path === '/api/mail/messages/101/thread') return [
+        { messageId: null, outboundId: 'a', fromAddress: 'Work <work@example.com>', recipients: 'alex@example.com', body: '<b>My answer</b>', date: '2026-09-21T13:00:00Z', own: true, read: true },
+        { messageId: 102, outboundId: null, fromAddress: 'Alex <alex@example.com>', recipients: 'work@example.com', body: 'Thanks', date: '2026-09-21T14:00:00Z', own: false, read: false }
+      ];
+      if (path.endsWith('/thread')) return [];
+      return defaultResponse(path);
+    });
+    element<HTMLButtonElement>('[data-message-id="101"] .message-open').click(); await settle();
+    expect(element('[data-conversation]').classList.contains('hidden')).toBe(false);
+    const items = document.querySelectorAll('.conversation-item');
+    expect(items).toHaveLength(2);
+    expect(items[0].querySelector('.conversation-body')!.textContent).toBe('<b>My answer</b>');
+    expect(items[0].querySelector('.conversation-open')).toBeNull();
+    items[1].querySelector<HTMLButtonElement>('.conversation-open')!.click(); await settle();
+    expect(element('[data-detail-subject]').textContent).toBe('Second conversation');
+    expect(element('[data-conversation]').classList.contains('hidden')).toBe(true);
   });
 
   it('asks in an in-app popover before downloading an unscanned attachment', async () => {
