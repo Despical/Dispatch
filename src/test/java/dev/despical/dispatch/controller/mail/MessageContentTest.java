@@ -39,7 +39,7 @@ import java.util.UUID;
 class MessageContentTest {
     final MessageQueryService query = mock(MessageQueryService.class);
     final HtmlSanitizerService sanitizer = new HtmlSanitizerService();
-    final MessageController controller = new MessageController(query, null, null, sanitizer, null, null);
+    final MessageController controller = new MessageController(query, null, null, sanitizer, null, null, null);
     final DispatchPrincipal principal =
         new DispatchPrincipal(42L, "owner@example.test", "Owner", UUID.randomUUID());
 

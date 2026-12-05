@@ -23,6 +23,7 @@ import dev.despical.dispatch.exception.ApiException;
 import dev.despical.dispatch.repository.mail.MailFolderRepository;
 import dev.despical.dispatch.security.DispatchPrincipal;
 import dev.despical.dispatch.security.RateLimitService;
+import dev.despical.dispatch.service.mail.ConversationService;
 import dev.despical.dispatch.service.mail.HtmlSanitizerService;
 import dev.despical.dispatch.service.mail.MessageFlagService;
 import dev.despical.dispatch.service.mail.MessageQueryService;
@@ -61,6 +62,7 @@ public class MessageController {
     private final HtmlSanitizerService sanitizer;
     private final RateLimitService rateLimits;
     private final TrashService trashService;
+    private final ConversationService conversations;
 
     @GetMapping("/folders")
     @Transactional(readOnly = true)
@@ -127,6 +129,12 @@ public class MessageController {
     MessageDetail message(
         @PathVariable Long id, @AuthenticationPrincipal DispatchPrincipal principal) {
         return queryService.detail(principal.adminId(), id);
+    }
+
+    @GetMapping("/messages/{id}/thread")
+    List<ThreadEntry> thread(
+        @PathVariable Long id, @AuthenticationPrincipal DispatchPrincipal principal) {
+        return conversations.thread(principal.adminId(), id);
     }
 
     @PatchMapping("/messages/{id}/read")
