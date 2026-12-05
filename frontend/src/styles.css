@@ -367,6 +367,8 @@ textarea { resize: vertical; }
 .external-link-actions button:hover { background: var(--panel-3); color: #fff; }
 .external-link-actions [data-link-open], .external-link-actions [data-download-confirm-ok] { border-color: #704fd0; background: #6841ca; color: #fff; }
 .external-link-actions [data-link-open]:hover, .external-link-actions [data-download-confirm-ok]:hover { background: #7750d8; }
+.external-link-confirm-plain { grid-template-columns: minmax(0, 1fr); }
+.external-link-confirm-plain .external-link-actions { grid-column: 1; }
 .conversation { flex: 0 1 auto; min-height: 6rem; max-height: 42%; overflow: auto; padding: .85rem 1.65rem 1rem; border-top: 1px solid var(--line-soft); }
 .conversation h3 { margin: 0 0 .65rem; color: #dce2ec; font-size: .8rem; font-weight: var(--weight-semibold); }
 .conversation [data-conversation-list] { display: grid; gap: .55rem; }
