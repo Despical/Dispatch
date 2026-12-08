@@ -290,13 +290,22 @@ public class MessageController {
                 + " target=event.target instanceof"
                 + " Element?event.target.closest('a[data-dispatch-href]'):null;if(!target)return;event.preventDefault();send(target)},true)})();"
                 + "</script>";
+        String sizeScript =
+            "<script nonce=\""
+                + scriptNonce
+                + "\">(()=>{const root=document.documentElement,send=()=>parent.postMessage({type:'dispatch-frame-size',"
+                + "height:Math.ceil(root.getBoundingClientRect().height)+(root.scrollWidth>root.clientWidth?16:0)},'*');"
+                + "new ResizeObserver(send).observe(document.body);window.addEventListener('load',send)})();"
+                + "</script>";
         String page =
             "<!doctype html><html><head><meta charset=\"utf-8\"><style>"
                 + presentation
+                + "html,body{height:auto!important;min-height:0!important}body{display:flow-root}"
                 + "a[data-dispatch-href]{cursor:pointer}img{max-width:100%;height:auto}table{max-width:100%;border-collapse:collapse}pre{white-space:pre-wrap}"
                 + "</style></head><body>"
                 + content
                 + linkGuardScript
+                + sizeScript
                 + (externalImages ? remoteImageStatusScript(scriptNonce) : "")
                 + "</body></html>";
 

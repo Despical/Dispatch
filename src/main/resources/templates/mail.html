@@ -219,55 +219,64 @@
                         </svg>
                     </button>
                 </div>
-                <div class="sender-row">
-                    <span class="sender-avatar" data-sender-avatar></span>
-                    <div class="sender-identity">
-                        <div class="sender-name-line"><strong data-detail-from-name></strong><span
-                            data-detail-from-address></span></div>
-                        <small data-detail-to></small>
-                    </div>
-                    <div class="sender-meta-actions">
-                        <time data-detail-date></time>
-                        <div class="sender-actions">
-                            <button aria-label="Star message" aria-pressed="false"
-                                    class="icon-button detail-action-button detail-star-button" data-toggle-star
-                                    title="Star message"
-                                    type="button">
-                                <svg aria-hidden="true" viewBox="0 0 24 24">
-                                    <path
-                                        d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9Z"/>
-                                </svg>
-                            </button>
-                            <div class="detail-menu-wrap">
-                                <button aria-expanded="false" aria-haspopup="menu" aria-label="More actions"
-                                        class="icon-button detail-action-button" data-detail-menu title="More actions"
+            </header>
+            <div class="thread-scroll" data-thread-scroll>
+                <div class="conversation hidden" data-conversation-before></div>
+                <section class="current-message" data-current-message>
+                    <div class="sender-row">
+                        <span class="sender-avatar" data-sender-avatar></span>
+                        <div class="sender-identity">
+                            <div class="sender-name-line"><strong data-detail-from-name></strong><span
+                                data-detail-from-address></span></div>
+                            <small data-detail-to></small>
+                        </div>
+                        <div class="sender-meta-actions">
+                            <time data-detail-date></time>
+                            <div class="sender-actions">
+                                <button aria-label="Star message" aria-pressed="false"
+                                        class="icon-button detail-action-button detail-star-button" data-toggle-star
+                                        title="Star message"
                                         type="button">
                                     <svg aria-hidden="true" viewBox="0 0 24 24">
-                                        <circle cx="5" cy="12" r="1.35"/>
-                                        <circle cx="12" cy="12" r="1.35"/>
-                                        <circle cx="19" cy="12" r="1.35"/>
+                                        <path
+                                            d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9Z"/>
                                     </svg>
                                 </button>
-                                <div class="detail-action-menu hidden" data-detail-popover role="menu">
-                                    <button data-load-images role="menuitem" type="button">
+                                <div class="detail-menu-wrap">
+                                    <button aria-expanded="false" aria-haspopup="menu" aria-label="More actions"
+                                            class="icon-button detail-action-button" data-detail-menu title="More actions"
+                                            type="button">
                                         <svg aria-hidden="true" viewBox="0 0 24 24">
-                                            <path d="M4 5h16v14H4zM7 15l3-3 2.5 2.5L15 12l3 3M8.5 9h.01"/>
+                                            <circle cx="5" cy="12" r="1.35"/>
+                                            <circle cx="12" cy="12" r="1.35"/>
+                                            <circle cx="19" cy="12" r="1.35"/>
                                         </svg>
-                                        <span data-load-images-label>Load remote images</span>
                                     </button>
-                                    <button data-mark-unread role="menuitem" type="button">
-                                        <svg aria-hidden="true" viewBox="0 0 24 24">
-                                            <path d="M4 6.5h16v11H4zM4.5 7l7.5 6 7.5-6"/>
-                                        </svg>
-                                        <span>Mark as unread</span>
-                                    </button>
+                                    <div class="detail-action-menu hidden" data-detail-popover role="menu">
+                                        <button data-load-images role="menuitem" type="button">
+                                            <svg aria-hidden="true" viewBox="0 0 24 24">
+                                                <path d="M4 5h16v14H4zM7 15l3-3 2.5 2.5L15 12l3 3M8.5 9h.01"/>
+                                            </svg>
+                                            <span data-load-images-label>Load remote images</span>
+                                        </button>
+                                        <button data-mark-unread role="menuitem" type="button">
+                                            <svg aria-hidden="true" viewBox="0 0 24 24">
+                                                <path d="M4 6.5h16v11H4zM4.5 7l7.5 6 7.5-6"/>
+                                            </svg>
+                                            <span>Mark as unread</span>
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
                         </div>
                     </div>
-                </div>
-            </header>
-            <iframe class="message-frame" data-message-frame sandbox="allow-scripts" title="Message content"></iframe>
+                    <iframe class="message-frame" data-message-frame sandbox="allow-scripts" title="Message content"></iframe>
+                    <section class="attachments hidden" data-attachments><h3 data-attachment-heading>Attachments</h3>
+                        <div data-attachment-list></div>
+                        <p class="attachment-warning">Scanning reduces risk but cannot guarantee a file is safe.</p></section>
+                </section>
+                <div class="conversation hidden" data-conversation-after></div>
+            </div>
             <aside aria-describedby="external-link-address" aria-labelledby="external-link-title"
                    class="external-link-confirm hidden"
                    data-link-confirm role="alertdialog">
@@ -296,13 +305,6 @@
                     <button data-download-confirm-ok type="button">Download anyway</button>
                 </div>
             </aside>
-            <section class="conversation hidden" data-conversation>
-                <h3 data-conversation-heading>Conversation</h3>
-                <div data-conversation-list></div>
-            </section>
-            <section class="attachments hidden" data-attachments><h3 data-attachment-heading>Attachments</h3>
-                <div data-attachment-list></div>
-                <p class="attachment-warning">Scanning reduces risk but cannot guarantee a file is safe.</p></section>
             <footer class="message-reply-actions">
                 <button class="reply-action reply-action-primary" data-reply type="button">
                     <svg aria-hidden="true" viewBox="0 0 24 24">
