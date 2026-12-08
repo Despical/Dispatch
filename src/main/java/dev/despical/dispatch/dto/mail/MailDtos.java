@@ -62,6 +62,12 @@ public final class MailDtos {
     public record AccountOrderRequest(@NotNull List<@NotNull Long> accountIds) {
     }
 
+    public record SidebarLayoutRequest(@NotNull @jakarta.validation.constraints.Size(max = 20000) String layout) {
+    }
+
+    public record SidebarLayoutResponse(String layout) {
+    }
+
     public record FolderResponse(Long id, Long accountId, String name, int unreadCount,
                                  String specialUse) {
     }

@@ -20,6 +20,7 @@ package dev.despical.dispatch.service.mail;
 import dev.despical.dispatch.dto.mail.MailDtos.AccountRequest;
 import dev.despical.dispatch.dto.mail.MailDtos.AccountResponse;
 import dev.despical.dispatch.entity.mail.MailAccount;
+import dev.despical.dispatch.entity.security.AdminUser;
 import dev.despical.dispatch.exception.ApiException;
 import dev.despical.dispatch.mapper.MailAccountMapper;
 import dev.despical.dispatch.repository.mail.MailAccountRepository;
@@ -63,6 +64,23 @@ public class MailAccountService {
             .stream()
             .map(mapper::toResponse)
             .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public String sidebarLayout(Long ownerId) {
+        return admins.findById(ownerId).map(AdminUser::getSidebarLayout).orElse(null);
+    }
+
+    @Transactional
+    public void saveSidebarLayout(Long ownerId, String layout) {
+        try {
+            new tools.jackson.databind.ObjectMapper().readTree(layout);
+        } catch (tools.jackson.core.JacksonException e) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid sidebar layout.");
+        }
+        AdminUser owner = admins.findById(ownerId).orElseThrow(
+            () -> new ApiException(HttpStatus.NOT_FOUND, "Administrator not found."));
+        owner.setSidebarLayout(layout);
     }
 
     @Transactional

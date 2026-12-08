@@ -65,4 +65,7 @@ public class AdminUser extends BaseEntity {
     private Instant passwordChangedAt;
 
     private Instant lastLoginAt;
+
+    @Column(columnDefinition = "TEXT")
+    private String sidebarLayout;
 }

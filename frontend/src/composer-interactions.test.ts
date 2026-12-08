@@ -913,6 +913,7 @@ element<HTMLButtonElement>('[aria-label="Restore from Trash"]').click(); await v
         savedAccounts = ids.map(id => accounts.find(account => account.id === id)!);
         return;
       }
+      if (path === '/api/mail/accounts/layout') return { layout: null };
       if (path === '/api/mail/accounts') return structuredClone(savedAccounts);
       return defaultResponse(path);
     });

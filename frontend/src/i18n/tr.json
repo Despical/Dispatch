@@ -244,7 +244,7 @@
   "Draft saved at {0}": "Taslak {0}'ya kaydedildi",
   "Drafts": "Taslaklar",
   "Drafts save as you type": "Taslaklar siz yazdıkça kaydedilir",
-  "Drag to reorder, or use Alt and the up or down arrow keys.": "Yeniden sıralamak için sürükleyin veya Alt tuşunu ve yukarı veya aşağı ok tuşlarını kullanın.",
+  "Drag to reorder, or use Alt and the up or down arrow keys. Drop an account onto another to make a group.": "Yeniden sıralamak için sürükleyin veya Alt tuşunu ve yukarı veya aşağı ok tuşlarını kullanın. Bir hesabı diğerinin üzerine bırakarak grup oluşturun.",
   "ERROR": "HATA",
   "Each code works once. Store them offline; they will not be shown again.": "Her kod bir kez çalışır. Bunları çevrimdışı olarak saklayın; bir daha gösterilmeyecekler.",
   "Edge": "Kenar",
@@ -937,5 +937,14 @@
   "{0} total": "Toplam {0}",
   "{0}% used": "%{0} kullanılıyor",
   "{0} of {1}": "{1} toplam alanın {0} kadarı",
-  "{0}% utilized": "%{0} kullanım"
+  "{0}% utilized": "%{0} kullanım",
+  "Rename group": "Grubu yeniden adlandır",
+  "Group name": "Grup adı",
+  "New group": "Yeni grup",
+  "Account layout could not be saved. Previous layout restored.": "Hesap düzeni kaydedilemedi. Önceki düzen geri yüklendi.",
+  "Remove this group?": "Bu grup kaldırılsın mı?",
+  "\"{0}\" has no accounts left. Removing it does not delete any account.": "\"{0}\" grubunda hesap kalmadı. Grubu kaldırmak hiçbir hesabı silmez.",
+  "Remove group": "Grubu kaldır",
+  "Keep group": "Grubu koru",
+  "Account layout updated.": "Hesap düzeni güncellendi."
 }

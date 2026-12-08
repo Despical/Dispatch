@@ -1,7 +1,7 @@
 import { api, ApiError } from './api';
 import { initMailSharing } from './mail-sharing';
 import { composeMessage, type ComposeMode } from './compose';
-import { initAccountOrder } from './account-order';
+import { initAccountGroups, parseLayout, reconcile, renderLayout, flatten, cleanName, type Layout } from './account-groups';
 import { initComposeAccountPicker } from './compose-account-picker';
 import { initSecurityActivity } from './security-activity';
 import { initQuickResponses } from './quick-responses';
@@ -69,7 +69,9 @@ let detailImageTimer = 0;
 let detailOriginalFormatting = false;
 let pendingExternalUrl: string | null = null;
 const selectedMessageIds = new Set<number>();
-let accountOrder: ReturnType<typeof initAccountOrder> | undefined;
+let accountOrder: ReturnType<typeof initAccountGroups> | undefined;
+let sidebarLayout: Layout = [];
+let sidebarLayoutLoaded = false;
 let pendingAccountRender = false;
 let accountOrderRevision = 0;
 let accountListInitialized = false;
@@ -337,6 +339,13 @@ async function loadAccounts(showLoading = true): Promise<void> {
       const previous = new Set(state.accounts.map(account => account.id));
       accounts.filter(account => !previous.has(account.id)).forEach(account => enteringAccountIds.add(account.id));
     }
+    if (!sidebarLayoutLoaded) {
+      try { sidebarLayout = parseLayout((await api<{ layout: string | null }>('/api/mail/accounts/layout')).layout); } catch { sidebarLayout = []; }
+      sidebarLayoutLoaded = true;
+    }
+    sidebarLayout = reconcile(sidebarLayout, accounts.map(account => account.id));
+    const flat = new Map(flatten(sidebarLayout).map((id, index) => [id, index]));
+    accounts.sort((a, b) => (flat.get(a.id) ?? Infinity) - (flat.get(b.id) ?? Infinity));
     state.accounts = accounts;
     accountListInitialized = true;
     await Promise.all(state.accounts.map(async account => {
@@ -358,6 +367,10 @@ async function refreshFolderCounts(): Promise<void> {
   renderAccounts();
 }
 
+async function saveSidebarLayout(layout: Layout): Promise<void> {
+  await api<void>('/api/mail/accounts/layout', { method: 'PUT', body: JSON.stringify({ layout: JSON.stringify(layout) }) });
+}
+
 function renderAccounts(): void {
   renderTrashCount();
   renderDraftCount();
@@ -370,6 +383,7 @@ function renderAccounts(): void {
   $('[data-sent]').classList.toggle('active', state.extra === 'sent');
   $<HTMLElement>('[data-trash]').classList.toggle('active', state.trash);
   $<HTMLElement>('[data-drafts]').classList.toggle('active', state.drafts);
+  const rows = new Map<number, HTMLElement>();
   for (const account of state.accounts) {
     const folders = state.folders.get(account.id) ?? [];
     const unread = totalUnreadCount(folders);
@@ -392,8 +406,13 @@ function renderAccounts(): void {
     head.append(account.authProvider === 'GOOGLE' ? gmailAccountIcon() : icon('M4 6.5h16v11H4zM4.5 7l7.5 6 7.5-6'), email, count);
     row.addEventListener('click', () => selectMailbox(account.id, null, account.email)); row.append(head);
     const shared = mailSharing?.sharingButton(account.id, account.email); if(shared){row.classList.add('is-shared');row.append(shared);}
-    list.append(row);
+    rows.set(account.id, row);
   }
+  renderLayout(list, sidebarLayout, rows, {
+    unread: id => totalUnreadCount(state.folders.get(id) ?? []),
+    onToggle: group => { group.open = !group.open; void saveSidebarLayout(sidebarLayout).catch(error => alert(errorMessage(error))); },
+    onRename: (group, name) => { group.name = cleanName(name); void saveSidebarLayout(sidebarLayout).catch(error => alert(errorMessage(error))); renderAccounts(); }
+  });
   mailSharing?.renderSidebar();
 }
 
@@ -1592,15 +1611,22 @@ export async function initMail(): Promise<void> {
     }).format(new Date(state.detail.receivedAt));
   });
   composeAccountPicker = initComposeAccountPicker($('[data-compose-account-picker]'));
-  accountOrder = initAccountOrder($('[data-account-list]'), $('[data-account-order-status]'), {
-    save: async accountIds => {
-      await api<void>('/api/mail/accounts/order', { method: 'PUT', body: JSON.stringify({ accountIds }) });
+  accountOrder = initAccountGroups($('[data-account-list]'), $('[data-account-order-status]'), {
+    getLayout: () => sidebarLayout,
+    save: async layout => {
+      const accountIds = flatten(layout);
+      const flatBefore = flatten(sidebarLayout);
+      if (accountIds.join() !== flatBefore.join())
+        await api<void>('/api/mail/accounts/order', { method: 'PUT', body: JSON.stringify({ accountIds }) });
+      await saveSidebarLayout(layout);
       accountOrderRevision++;
+      sidebarLayout = layout;
       const positions = new Map(accountIds.map((id, index) => [id, index]));
       state.accounts.sort((a, b) => (positions.get(a.id) ?? Infinity) - (positions.get(b.id) ?? Infinity));
     },
+    rerender: () => renderAccounts(),
     onError: error => alert(errorMessage(error)),
-    onSettled: () => { if (pendingAccountRender) renderAccounts(); }
+    onSettled: () => { pendingAccountRender = false; }
   });
   document.querySelectorAll<HTMLDialogElement>('dialog.modal:not([data-canned-editor-modal]):not([data-contact-editor]):not([data-sharing-editor]):not([data-sharing-accounts-modal])').forEach(dialog => {
     dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close('cancel'); });

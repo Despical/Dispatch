@@ -20,6 +20,8 @@ package dev.despical.dispatch.controller.mail;
 import dev.despical.dispatch.dto.mail.MailDtos.AccountOrderRequest;
 import dev.despical.dispatch.dto.mail.MailDtos.AccountRequest;
 import dev.despical.dispatch.dto.mail.MailDtos.AccountResponse;
+import dev.despical.dispatch.dto.mail.MailDtos.SidebarLayoutRequest;
+import dev.despical.dispatch.dto.mail.MailDtos.SidebarLayoutResponse;
 import dev.despical.dispatch.exception.ApiException;
 import dev.despical.dispatch.security.DispatchPrincipal;
 import dev.despical.dispatch.security.RateLimitService;
@@ -74,6 +76,20 @@ public class MailAccountController {
     ) {
         authService.requireActiveSession(principal.sessionId());
         accountService.reorder(principal.adminId(), request.accountIds());
+    }
+
+    @GetMapping("/layout")
+    SidebarLayoutResponse layout(@AuthenticationPrincipal DispatchPrincipal principal) {
+        return new SidebarLayoutResponse(accountService.sidebarLayout(principal.adminId()));
+    }
+
+    @PutMapping("/layout")
+    void saveLayout(
+        @AuthenticationPrincipal DispatchPrincipal principal,
+        @Valid @RequestBody SidebarLayoutRequest request
+    ) {
+        authService.requireActiveSession(principal.sessionId());
+        accountService.saveSidebarLayout(principal.adminId(), request.layout());
     }
 
     @PutMapping("/{id}")
