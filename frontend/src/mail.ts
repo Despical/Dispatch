@@ -57,6 +57,7 @@ let messageToastFrame = 0;
 let attachmentPreviewRequest = 0;
 let conversationRequest = 0;
 let scrollToCurrentMessage = false;
+const DOWNLOAD_ICON = 'M12 3v12m0 0 4-4m-4 4-4-4M5 19h14';
 let mailboxViewRevision = 0;
 let lastTrashedIds: number[] = [];
 let lastTrashedDraftIds: string[] = [];
@@ -1166,7 +1167,7 @@ function threadItem(entry: ThreadEntry): HTMLElement {
 
 function threadActions(entry: ThreadEntry, messageId: number, item: HTMLElement): HTMLElement {
   const actions = node('div', 'sender-actions');
-  const accountId = state.detail!.accountId;
+  const accountId = state.detail!.accountId, subject = state.detail!.subject;
   if (canOrganize(accountId)) {
     const star = node('button', 'icon-button detail-action-button detail-star-button'); star.type = 'button';
     star.append(messageIcon('m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9Z'));
@@ -1204,7 +1205,23 @@ function threadActions(entry: ThreadEntry, messageId: number, item: HTMLElement)
       renderMessages(); void refreshInboxUnreadCount();
     } catch (error) { alert(errorMessage(error)); }
   });
+  const submenu = node('div', 'detail-submenu');
+  const download = node('button', ''); download.type = 'button'; download.setAttribute('role', 'menuitem');
+  download.setAttribute('aria-haspopup', 'menu'); download.setAttribute('aria-expanded', 'false');
+  const chevron = messageIcon('m9 6 6 6-6 6'); chevron.classList.add('submenu-chevron');
+  download.append(messageIcon(DOWNLOAD_ICON), node('span', '', translate('Download')), chevron);
+  const panel = node('div', 'detail-action-menu detail-submenu-panel hidden'); panel.setAttribute('role', 'menu');
+  for (const extension of ['eml', 'txt'] as const) {
+    const button = node('button', ''); button.type = 'button'; button.setAttribute('role', 'menuitem');
+    button.append(node('span', '', `.${extension}`));
+    button.addEventListener('click', () => { closeThreadMenus(); void downloadOriginal(messageId, subject, extension); });
+    panel.append(button);
+  }
+  download.addEventListener('click', () => toggleSubmenu(download));
+  submenu.append(download, panel);
+  menu.append(submenu);
   trigger.addEventListener('click', () => {
+    closeSubmenus(menu);
     const open = menu.classList.toggle('hidden') === false;
     trigger.setAttribute('aria-expanded', String(open));
     if (open) menu.scrollIntoView?.({ block: 'nearest' });
@@ -1214,12 +1231,40 @@ function threadActions(entry: ThreadEntry, messageId: number, item: HTMLElement)
   return actions;
 }
 
+function toggleSubmenu(toggle: HTMLElement): void {
+  const open = toggle.nextElementSibling!.classList.toggle('hidden') === false;
+  toggle.setAttribute('aria-expanded', String(open));
+}
+
+function closeSubmenus(root: ParentNode): void {
+  root.querySelectorAll('.detail-submenu-panel').forEach(panel => {
+    panel.classList.add('hidden');
+    panel.previousElementSibling?.setAttribute('aria-expanded', 'false');
+  });
+}
+
 function closeThreadMenus(target?: EventTarget | null): void {
   document.querySelectorAll<HTMLElement>('.thread-menu').forEach(wrap => {
     if (target && wrap.contains(target as Node)) return;
+    closeSubmenus(wrap);
     wrap.querySelector('.detail-action-menu')?.classList.add('hidden');
     wrap.querySelector('button')?.setAttribute('aria-expanded', 'false');
   });
+}
+
+async function downloadOriginal(id: number, subject: string, extension: 'eml' | 'txt'): Promise<void> {
+  try {
+    const source = await api<Blob>(`/api/mail/messages/${id}/source`, {}, true, true);
+    const blob = new Blob([source], { type: extension === 'eml' ? 'message/rfc822' : 'text/plain' });
+    const name = subject.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').trim().slice(0, 80) || 'message';
+    saveBlob(blob, `${name}.${extension}`);
+  } catch (error) { alert(errorMessage(error)); }
+}
+
+function saveBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob), link = document.createElement('a');
+  link.href = url; link.download = filename; document.body.append(link); link.click(); link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 // Keeps a sliver of the previous message visible so the history above is discoverable.
@@ -1270,6 +1315,7 @@ function setRemoteImageControl(status: RemoteImageControl): void {
 function closeDetailMenu(): void {
   const popover = document.querySelector<HTMLElement>('[data-detail-popover]');
   const trigger = document.querySelector<HTMLButtonElement>('[data-detail-menu]');
+  if (popover) closeSubmenus(popover);
   popover?.classList.add('hidden');
   trigger?.setAttribute('aria-expanded', 'false');
 }
@@ -1327,9 +1373,7 @@ function renderAttachments(items: Attachment[]): void {
       action('Download', 'M12 3v12m0 0 4-4m-4 4-4-4M5 19h14', async button => {
         if (item.scanStatus === 'UNAVAILABLE' && !await confirmUnscannedDownload(item, button)) return;
         const blob = await api<Blob>(`/api/mail/attachments/${item.id}`, {}, true, true);
-        const url = URL.createObjectURL(blob), link = document.createElement('a');
-        link.href = url; link.download = item.filename; document.body.append(link); link.click(); link.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+        saveBlob(blob, item.filename);
       });
     }
     row.append(actions);
@@ -1769,6 +1813,12 @@ export async function initMail(): Promise<void> {
     if (!state.detail || $<HTMLButtonElement>('[data-load-images]').disabled) return;
     detailExternalImages = true; closeDetailMenu(); refreshDetailFrame();
   });
+  const withDetail = (selector: string, run: (detail: Detail) => unknown) => $(selector).addEventListener('click', () => {
+    closeDetailMenu(); if (state.detail) void run(state.detail);
+  });
+  $('[data-download-toggle]').addEventListener('click', event => toggleSubmenu(event.currentTarget as HTMLElement));
+  withDetail('[data-download-eml]', detail => downloadOriginal(detail.id, detail.subject, 'eml'));
+  withDetail('[data-download-txt]', detail => downloadOriginal(detail.id, detail.subject, 'txt'));
   $('[data-render-mode]').addEventListener('click', () => {
     if (!state.detail) return;
     detailOriginalFormatting = !detailOriginalFormatting; refreshDetailFrame();
@@ -1778,6 +1828,7 @@ export async function initMail(): Promise<void> {
   const detailMenuWrap = detailMenu.closest<HTMLElement>('.detail-menu-wrap');
   const externalLinkConfirm = $<HTMLElement>('[data-link-confirm]');
   detailMenu.addEventListener('click', () => {
+    closeSubmenus(detailPopover);
     const open = detailPopover.classList.toggle('hidden') === false;
     detailMenu.setAttribute('aria-expanded', String(open));
   });
