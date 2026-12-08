@@ -181,14 +181,14 @@ public class ConversationService {
             .contains(message.getAccount().getEmail().toLowerCase(Locale.ROOT));
         return new ThreadEntry(message.getId(), null, from, message.getRecipients(),
             body(message.getTextBody(), message.getSanitizedHtml()), message.getReceivedAt(), own,
-            message.isReadFlag());
+            message.isReadFlag(), message.isStarredFlag());
     }
 
     private ThreadEntry entry(OutboundMessage message) {
         Instant date = message.getSentAt() == null ? message.getCreatedAt() : message.getSentAt();
         return new ThreadEntry(null, message.getPublicId(),
             message.getAccount().getDisplayName() + " <" + message.getAccount().getEmail() + ">",
-            message.getRecipients(), body(message.getBodyText(), message.getBodyHtml()), date, true, true);
+            message.getRecipients(), body(message.getBodyText(), message.getBodyHtml()), date, true, true, false);
     }
 
     static String body(String text, String html) {

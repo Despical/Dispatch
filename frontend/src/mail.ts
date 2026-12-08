@@ -15,7 +15,7 @@ type Folder = { id: number; accountId: number; name: string; unreadCount: number
 type Summary = { id: number; accountId: number; accountName: string; subject: string; fromAddress: string; preview: string; receivedAt: string; read: boolean; starred: boolean; pinned: boolean; hasAttachments: boolean };
 type Attachment = { id: number; filename: string; contentType: string; sizeBytes: number; scanStatus: string; scanDetail: string };
 type Detail = { id: number; accountId: number; accountName: string; subject: string; fromAddress: string; recipients: string; textBody: string; internetMessageId: string | null; referencesHeader: string | null; receivedAt: string; read: boolean; starred: boolean; pinned: boolean; attachments: Attachment[] };
-type ThreadEntry = { messageId: number | null; outboundId: string | null; fromAddress: string; recipients: string; body: string; date: string; own: boolean; read: boolean };
+type ThreadEntry = { messageId: number | null; outboundId: string | null; fromAddress: string; recipients: string; body: string; date: string; own: boolean; read: boolean; starred: boolean };
 type Page<T> = { content: T[]; page: number; size: number; totalElements: number; totalPages: number };
 type Outbound = { id: string; status: string; failureReason?: string };
 type Canned = { id: number; title: string; bodyHtml: string };
@@ -56,6 +56,7 @@ let messageToastHideTimer = 0;
 let messageToastFrame = 0;
 let attachmentPreviewRequest = 0;
 let conversationRequest = 0;
+let scrollToCurrentMessage = false;
 let mailboxViewRevision = 0;
 let lastTrashedIds: number[] = [];
 let lastTrashedDraftIds: string[] = [];
@@ -887,7 +888,7 @@ export function setSynchronizedStarState(buttons: Array<HTMLButtonElement | null
   }
 }
 
-async function toggleStarred(message: Summary, control?: HTMLButtonElement): Promise<void> {
+async function toggleStarred(message: Pick<Summary, 'id' | 'starred'>, control?: HTMLButtonElement): Promise<void> {
   if (control?.dataset.busy === 'true') return;
   if (control) control.dataset.busy = 'true';
   const previous = message.starred;
@@ -1115,43 +1116,118 @@ function renderDetail(): void {
 
 async function loadConversation(id: number): Promise<void> {
   const request = ++conversationRequest;
-  const section = $<HTMLElement>('[data-conversation]');
-  if (section.dataset.messageId !== String(id)) {
-    section.classList.add('hidden');
-    $('[data-conversation-list]').replaceChildren();
-    section.dataset.messageId = String(id);
+  const detail = $<HTMLElement>('[data-message-detail]');
+  if (detail.dataset.messageId !== String(id)) {
+    detail.dataset.messageId = String(id);
+    renderConversation([]);
+    $<HTMLElement>('[data-thread-scroll]').scrollTop = 0;
+    $<HTMLIFrameElement>('[data-message-frame]').style.removeProperty('--frame-height');
   }
   try {
     const entries = await api<ThreadEntry[]>(`/api/mail/messages/${id}/thread`);
     if (request !== conversationRequest || state.detail?.id !== id) return;
+    const opening = !detail.classList.contains('threaded');
     renderConversation(entries);
-  } catch { if (request === conversationRequest) section.classList.add('hidden'); }
+    if (opening && entries.length) { scrollToCurrentMessage = true; revealCurrentMessage(); }
+  } catch { if (request === conversationRequest) renderConversation([]); }
 }
 
+// Earlier messages sit above the open one and later replies below it, in one scrolling column.
 function renderConversation(entries: ThreadEntry[]): void {
-  const section = $<HTMLElement>('[data-conversation]'), list = $<HTMLElement>('[data-conversation-list]');
-  section.classList.toggle('hidden', entries.length === 0); list.replaceChildren();
-  $('[data-conversation-heading]').textContent = translate(`Conversation (${entries.length})`);
-  for (const entry of entries) {
-    const item = node('article', `conversation-item${entry.own ? ' own' : ''}${entry.read ? '' : ' unread'}`);
-    const head = node('header', 'conversation-meta');
-    const sender = node('strong', '', entry.own ? translate('You') : senderParts(entry.fromAddress).name);
-    sender.title = entry.fromAddress;
-    const time = node('time', '', new Intl.DateTimeFormat(currentLanguage(), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(entry.date)));
-    head.append(sender, time);
-    if (entry.messageId !== null) {
-      const open = node('button', 'conversation-open', translate('Open'));
-      open.type = 'button';
-      const messageId = entry.messageId;
-      open.addEventListener('click', () => void openMessage(messageId));
-      head.append(open);
-    }
-    const body = node('p', 'conversation-body', entry.body);
-    body.setAttribute('data-no-translate', '');
-    sender.setAttribute('data-no-translate', '');
-    item.append(head, body);
-    list.append(item);
+  const current = state.detail ? Date.parse(state.detail.receivedAt) : 0;
+  const earlier = entries.filter(entry => Date.parse(entry.date) <= current);
+  $('[data-message-detail]').classList.toggle('threaded', entries.length > 0);
+  renderThreadPart($<HTMLElement>('[data-conversation-before]'), earlier);
+  renderThreadPart($<HTMLElement>('[data-conversation-after]'), entries.filter(entry => !earlier.includes(entry)));
+}
+
+function renderThreadPart(list: HTMLElement, entries: ThreadEntry[]): void {
+  list.classList.toggle('hidden', entries.length === 0);
+  list.replaceChildren(...entries.map(threadItem));
+}
+
+function threadItem(entry: ThreadEntry): HTMLElement {
+  const item = node('article', `conversation-item${entry.own ? ' own' : ''}${entry.read ? '' : ' unread'}`);
+  const head = node('header', 'conversation-meta');
+  const avatar = node('span', 'sender-avatar', initials(entry.fromAddress));
+  const identity = node('div', 'sender-identity');
+  const sender = node('strong', '', entry.own ? translate('You') : senderParts(entry.fromAddress).name);
+  sender.title = entry.fromAddress;
+  identity.append(sender, node('small', '', `To: ${entry.recipients}`));
+  const side = node('div', 'sender-meta-actions');
+  side.append(node('time', '', new Intl.DateTimeFormat(currentLanguage(), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(entry.date))));
+  if (entry.messageId !== null) side.append(threadActions(entry, entry.messageId, item));
+  head.append(avatar, identity, side);
+  const body = node('p', 'conversation-body', entry.body);
+  for (const element of [avatar, identity, body]) element.setAttribute('data-no-translate', '');
+  item.append(head, body);
+  return item;
+}
+
+function threadActions(entry: ThreadEntry, messageId: number, item: HTMLElement): HTMLElement {
+  const actions = node('div', 'sender-actions');
+  const accountId = state.detail!.accountId;
+  if (canOrganize(accountId)) {
+    const star = node('button', 'icon-button detail-action-button detail-star-button'); star.type = 'button';
+    star.append(messageIcon('m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9Z'));
+    setStarButtonState(star, entry.starred);
+    star.addEventListener('click', async () => {
+      const message = state.messages.find(candidate => candidate.id === messageId) ?? { id: messageId, starred: entry.starred };
+      await toggleStarred(message, star);
+      entry.starred = message.starred;
+    });
+    actions.append(star);
   }
+  const wrap = node('div', 'detail-menu-wrap thread-menu');
+  const trigger = node('button', 'icon-button detail-action-button'); trigger.type = 'button';
+  trigger.title = translate('More actions'); trigger.setAttribute('aria-label', trigger.title);
+  trigger.setAttribute('aria-haspopup', 'menu'); trigger.setAttribute('aria-expanded', 'false');
+  trigger.append($('[data-detail-menu] svg').cloneNode(true));
+  const menu = node('div', 'detail-action-menu hidden'); menu.setAttribute('role', 'menu');
+  const choice = (label: string, path: string, run: () => unknown) => {
+    const button = node('button', ''); button.type = 'button'; button.setAttribute('role', 'menuitem');
+    button.append(messageIcon(path), node('span', '', translate(label)));
+    button.addEventListener('click', () => { closeThreadMenus(); void run(); });
+    menu.append(button);
+  };
+  choice('Open message', 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', () => openMessage(messageId));
+  choice('Load remote images', 'M4 5h16v14H4zM7 15l3-3 2.5 2.5L15 12l3 3M8.5 9h.01', async () => {
+    await openMessage(messageId);
+    if (state.detail?.id === messageId) { detailExternalImages = true; refreshDetailFrame(); }
+  });
+  if (canOrganize(accountId)) choice('Mark as unread', 'M4 6.5h16v11H4zM4.5 7l7.5 6 7.5-6', async () => {
+    try {
+      await api<void>(`/api/mail/messages/${messageId}/read`, { method: 'PATCH', body: JSON.stringify({ value: false }) });
+      entry.read = false; item.classList.add('unread');
+      const summary = state.messages.find(candidate => candidate.id === messageId);
+      if (summary) summary.read = false;
+      renderMessages(); void refreshInboxUnreadCount();
+    } catch (error) { alert(errorMessage(error)); }
+  });
+  trigger.addEventListener('click', () => {
+    const open = menu.classList.toggle('hidden') === false;
+    trigger.setAttribute('aria-expanded', String(open));
+    if (open) menu.scrollIntoView?.({ block: 'nearest' });
+  });
+  wrap.append(trigger, menu);
+  actions.append(wrap);
+  return actions;
+}
+
+function closeThreadMenus(target?: EventTarget | null): void {
+  document.querySelectorAll<HTMLElement>('.thread-menu').forEach(wrap => {
+    if (target && wrap.contains(target as Node)) return;
+    wrap.querySelector('.detail-action-menu')?.classList.add('hidden');
+    wrap.querySelector('button')?.setAttribute('aria-expanded', 'false');
+  });
+}
+
+// Keeps a sliver of the previous message visible so the history above is discoverable.
+function revealCurrentMessage(): void {
+  const scroller = $<HTMLElement>('[data-thread-scroll]');
+  const offset = $<HTMLElement>('[data-current-message]').getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+  const peek = $('[data-conversation-before]').childElementCount ? 56 : 0;
+  scroller.scrollTop = Math.max(0, scroller.scrollTop + offset - peek);
 }
 
 function senderParts(value: string): { name: string; address: string } {
@@ -1677,7 +1753,7 @@ export async function initMail(): Promise<void> {
   document.addEventListener('keydown', event => { if (event.key === '/' && !['INPUT','TEXTAREA'].includes((event.target as Element).tagName)) { event.preventDefault(); $<HTMLInputElement>('[data-search]').focus(); } });
   document.querySelectorAll<HTMLElement>('[data-filter]').forEach(button => button.addEventListener('click', () => { hideMessageToast(); document.querySelectorAll('[data-filter]').forEach(item => item.classList.remove('active')); button.classList.add('active'); state.filter = button.dataset.filter ?? 'all'; state.page = 0; syncMailUrl();void loadMessages(); }));
   $('[data-prev]').addEventListener('click', () => { state.page--; syncMailUrl();void loadMessages(); }); $('[data-next]').addEventListener('click', () => { state.page++; syncMailUrl();void loadMessages(); });
-  $('[data-toggle-star]').addEventListener('click', async event => { if (!state.detail) return; const summary = state.messages.find(message => message.id === state.detail?.id); if (summary) await toggleStarred(summary, event.currentTarget as HTMLButtonElement); });
+  $('[data-toggle-star]').addEventListener('click', async event => { if (!state.detail) return; const summary = state.messages.find(message => message.id === state.detail?.id) ?? state.detail; await toggleStarred(summary, event.currentTarget as HTMLButtonElement); });
   $('[data-mark-unread]').addEventListener('click', async () => {
     closeDetailMenu(); if (!state.detail) return;
     try {
@@ -1707,6 +1783,7 @@ export async function initMail(): Promise<void> {
   });
   document.addEventListener('pointerdown', event => {
     if (!detailMenuWrap?.contains(event.target as Node)) closeDetailMenu();
+    closeThreadMenus(event.target);
     if (!externalLinkConfirm.classList.contains('hidden') && !externalLinkConfirm.contains(event.target as Node)) {
       hideExternalLinkConfirm();
     }
@@ -1721,12 +1798,17 @@ export async function initMail(): Promise<void> {
         if (status.label !== 'Loading remote images…') window.clearTimeout(detailImageTimer);
       }
     }
-    const data = event.data as { type?: string; url?: string; rect?: { left?: number; top?: number; bottom?: number } };
-    if (data.type === 'dispatch-frame-click') { closeDetailMenu(); hideExternalLinkConfirm(); closeAccountMenu(); composeAccountPicker?.close(); mailExtras.closePicker(); }
+    const data = event.data as { type?: string; url?: string; height?: unknown; rect?: { left?: number; top?: number; bottom?: number } };
+    if (data.type === 'dispatch-frame-size' && typeof data.height === 'number' && data.height > 0) {
+      frame.style.setProperty('--frame-height', `${Math.min(Math.ceil(data.height), 40_000)}px`);
+      if (scrollToCurrentMessage) { scrollToCurrentMessage = false; revealCurrentMessage(); }
+    }
+    if (data.type === 'dispatch-frame-click') { closeThreadMenus(); closeDetailMenu(); hideExternalLinkConfirm(); closeAccountMenu(); composeAccountPicker?.close(); mailExtras.closePicker(); }
     if (data.type === 'dispatch-link-confirm' && typeof data.url === 'string') {
       closeDetailMenu(); showExternalLinkConfirm(data.url, data.rect);
     }
   });
+  $('[data-thread-scroll]').addEventListener('scroll', hideExternalLinkConfirm, { passive: true });
   $('[data-link-cancel]').addEventListener('click', hideExternalLinkConfirm);
   $('[data-link-open]').addEventListener('click', () => {
     if (!pendingExternalUrl) return;
@@ -1735,7 +1817,7 @@ export async function initMail(): Promise<void> {
     if (opened) opened.opener = null;
   });
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') { closeDetailMenu(); hideExternalLinkConfirm(); }
+    if (event.key === 'Escape') { closeThreadMenus(); closeDetailMenu(); hideExternalLinkConfirm(); }
   });
   $('[data-refresh]').addEventListener('click', async event => {
     const refresh = event.currentTarget as HTMLButtonElement;

@@ -497,24 +497,31 @@ describe('mail interactions with the real mail template', () => {
     expect(element('[data-attachment-list]').textContent).toContain('scanner offline');
   });
 
-  it('lists earlier and later replies under the open message and opens one', async () => {
+  it('places earlier and later replies around the open message and opens one', async () => {
     mockedApi.mockImplementation(async (path: string) => {
       if (path === '/api/mail/messages/101/thread') return [
-        { messageId: null, outboundId: 'a', fromAddress: 'Work <work@example.com>', recipients: 'alex@example.com', body: '<b>My answer</b>', date: '2026-09-21T13:00:00Z', own: true, read: true },
-        { messageId: 102, outboundId: null, fromAddress: 'Alex <alex@example.com>', recipients: 'work@example.com', body: 'Thanks', date: '2026-09-21T14:00:00Z', own: false, read: false }
+        { messageId: null, outboundId: 'a', fromAddress: 'Work <work@example.com>', recipients: 'alex@example.com', body: '<b>My answer</b>', date: '2000-01-01T13:00:00Z', own: true, read: true },
+        { messageId: 102, outboundId: null, fromAddress: 'Alex <alex@example.com>', recipients: 'work@example.com', body: 'Thanks', date: '2099-01-01T14:00:00Z', own: false, read: false }
       ];
       if (path.endsWith('/thread')) return [];
       return defaultResponse(path);
     });
     element<HTMLButtonElement>('[data-message-id="101"] .message-open').click(); await settle();
-    expect(element('[data-conversation]').classList.contains('hidden')).toBe(false);
+    expect(element('[data-message-detail]').classList.contains('threaded')).toBe(true);
     const items = document.querySelectorAll('.conversation-item');
     expect(items).toHaveLength(2);
     expect(items[0].querySelector('.conversation-body')!.textContent).toBe('<b>My answer</b>');
-    expect(items[0].querySelector('.conversation-open')).toBeNull();
-    items[1].querySelector<HTMLButtonElement>('.conversation-open')!.click(); await settle();
+    expect(items[0].querySelector('.thread-menu')).toBeNull();
+    expect(items[0].closest('[data-conversation-before]')).not.toBeNull();
+    expect(items[1].closest('[data-conversation-after]')).not.toBeNull();
+    expect(items[1].querySelector('.detail-star-button')).not.toBeNull();
+    items[1].querySelector<HTMLButtonElement>('.thread-menu > button')!.click();
+    const choices = Array.from(items[1].querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+    expect(choices.map(choice => choice.textContent)).toEqual(['Open message', 'Load remote images', 'Mark as unread']);
+    choices[0].click(); await settle();
     expect(element('[data-detail-subject]').textContent).toBe('Second conversation');
-    expect(element('[data-conversation]').classList.contains('hidden')).toBe(true);
+    expect(element('[data-message-detail]').classList.contains('threaded')).toBe(false);
+    expect(document.querySelectorAll('.conversation-item')).toHaveLength(0);
   });
 
   it('asks in an in-app popover before downloading an unscanned attachment', async () => {

@@ -123,7 +123,8 @@ public final class MailDtos {
         String body,
         Instant date,
         boolean own,
-        boolean read
+        boolean read,
+        boolean starred
     ) {
     }
 
