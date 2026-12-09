@@ -265,13 +265,19 @@ public class OutboundService {
         if (message.getId() != null &&
             attachments.findAllByOutboundMessageIdOrderByIdAsc(message.getId())
                 .stream()
-                .anyMatch(item -> item.getScanStatus() != Attachment.ScanStatus.CLEAN)) {
+                .anyMatch(item -> !sendable(item.getScanStatus()))) {
             throw new ApiException(
                 HttpStatus.CONFLICT,
-                "Every attachment must pass scanning before the message can be queued.");
+                "Every attachment must pass scanning, or be sent unscanned while the scanner is offline.");
         }
         message.setStatus(OutboundMessage.Status.QUEUED);
         return response(outbox.save(message));
+    }
+
+    // UNAVAILABLE means the scanner was offline, not that a threat was found; the compose form asks the sender
+    // to confirm before such a file is queued. Suspicious and quarantined files never leave.
+    private static boolean sendable(Attachment.ScanStatus status) {
+        return status == Attachment.ScanStatus.CLEAN || status == Attachment.ScanStatus.UNAVAILABLE;
     }
 
     @Scheduled(fixedDelay = 2_000)
@@ -395,7 +401,7 @@ public class OutboundService {
                     StandardCharsets.UTF_8.name());
             multipart.addBodyPart(body);
             for (OutboundAttachment file : files) {
-                if (file.getScanStatus() != Attachment.ScanStatus.CLEAN) {
+                if (!sendable(file.getScanStatus())) {
                     throw new MessagingException("Attachment is not cleared for sending");
                 }
                 MimeBodyPart part = new MimeBodyPart();

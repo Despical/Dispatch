@@ -1,7 +1,7 @@
 import { api, ApiError } from './api';
 import { initMailSharing } from './mail-sharing';
 import { composeMessage, type ComposeMode } from './compose';
-import { initAccountGroups, parseLayout, reconcile, renderLayout, flatten, cleanName, type Layout } from './account-groups';
+import { confirmDialog, initAccountGroups, parseLayout, reconcile, renderLayout, flatten, cleanName, type Layout } from './account-groups';
 import { initComposeAccountPicker } from './compose-account-picker';
 import { initSecurityActivity } from './security-activity';
 import { initQuickResponses } from './quick-responses';
@@ -1624,12 +1624,17 @@ async function sendCompose(event: SubmitEvent): Promise<void> {
   const unlock = lockComposeForm(form);
   try {
     const draftId = await saveDraft(data); if (!draftId) throw new ApiError(0, 'The draft could not be saved before sending.');
+    const unscanned: string[] = [];
     for (const file of files) {
       $('[data-draft-status]').textContent = `Scanning ${file.name}…`;
       const upload = new FormData(); upload.append('file', file);
       const scanned = await api<Attachment>(`/api/mail/outbound/drafts/${draftId}/attachments`, { method: 'POST', body: upload });
-      if (scanned.scanStatus !== 'CLEAN') throw new ApiError(409, `${file.name} was not cleared for sending: ${scanLabel(scanned)}`);
+      if (scanned.scanStatus === 'UNAVAILABLE') unscanned.push(file.name);
+      else if (scanned.scanStatus !== 'CLEAN') throw new ApiError(409, `${file.name} was not cleared for sending: ${scanLabel(scanned)}`);
     }
+    if (unscanned.length && !await confirmDialog(translate('Send without a virus scan?'),
+      translate('The virus scanner is offline, so these files were not checked: {0}').replace('{0}', unscanned.join(', ')),
+      translate('Send anyway'), translate('Cancel'))) return;
     const result = await api<Outbound>('/api/mail/outbound/send', { method: 'POST', body: JSON.stringify({ ...payload, draftId, idempotencyKey: crypto.randomUUID() }) }); state.draftId = null; modal.close(); refreshDraftView(); mailExtras.queued(result); }
   catch (error) { alert(errorMessage(error)); } finally { composeSending = false; unlock(); sendButton.classList.remove('sending'); sendButton.querySelector('span')!.textContent = 'Send'; }
 }
