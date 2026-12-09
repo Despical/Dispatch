@@ -517,7 +517,13 @@ describe('mail interactions with the real mail template', () => {
     expect(items[1].querySelector('.detail-star-button')).not.toBeNull();
     items[1].querySelector<HTMLButtonElement>('.thread-menu > button')!.click();
     const choices = Array.from(items[1].querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
-    expect(choices.map(choice => choice.textContent)).toEqual(['Open message', 'Load remote images', 'Mark as unread']);
+    expect(choices.map(choice => choice.textContent)).toEqual(['Open message', 'Load remote images', 'Mark as unread', 'Download', '.eml', '.txt']);
+    const panel = items[1].querySelector('.detail-submenu-panel')!;
+    expect(panel.classList.contains('hidden')).toBe(true);
+    choices[3].click();
+    expect(panel.classList.contains('hidden')).toBe(false);
+    choices[4].click(); await settle();
+    expect(mockedApi.mock.calls.some(call => call[0] === '/api/mail/messages/102/source')).toBe(true);
     choices[0].click(); await settle();
     expect(element('[data-detail-subject]').textContent).toBe('Second conversation');
     expect(element('[data-message-detail]').classList.contains('threaded')).toBe(false);
