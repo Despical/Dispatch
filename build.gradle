@@ -38,7 +38,7 @@ configurations {
 }
 
 ext {
-    mapstructVersion = '1.6.3'
+    mapstructVersion = '1.7.0'
     jjwtVersion = '0.13.0'
     greenMailVersion = '2.1.18'
     testcontainersVersion = '1.21.4'
